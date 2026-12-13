@@ -87,6 +87,10 @@ export class ExpenseController {
      *                   $ref: '#/components/schemas/ListMeta'
      *       400:
      *         $ref: '#/components/responses/ValidationError'
+     *       401:
+     *         $ref: '#/components/responses/Unauthorized'
+     *       403:
+     *         $ref: '#/components/responses/Forbidden'
      *       404:
      *         $ref: '#/components/responses/NotFound'
      *       500:
@@ -121,6 +125,10 @@ export class ExpenseController {
      *               $ref: '#/components/schemas/Expense'
      *       400:
      *         $ref: '#/components/responses/ValidationError'
+     *       401:
+     *         $ref: '#/components/responses/Unauthorized'
+     *       403:
+     *         $ref: '#/components/responses/Forbidden'
      *       404:
      *         $ref: '#/components/responses/NotFound'
      *       500:
@@ -172,6 +180,10 @@ export class ExpenseController {
      *               $ref: '#/components/schemas/Expense'
      *       400:
      *         $ref: '#/components/responses/ValidationError'
+     *       401:
+     *         $ref: '#/components/responses/Unauthorized'
+     *       403:
+     *         $ref: '#/components/responses/Forbidden'
      *       404:
      *         $ref: '#/components/responses/NotFound'
      *       422:
@@ -214,6 +226,10 @@ export class ExpenseController {
      *               $ref: '#/components/schemas/Expense'
      *       400:
      *         $ref: '#/components/responses/ValidationError'
+     *       401:
+     *         $ref: '#/components/responses/Unauthorized'
+     *       403:
+     *         $ref: '#/components/responses/Forbidden'
      *       404:
      *         $ref: '#/components/responses/NotFound'
      *       422:
@@ -253,6 +269,10 @@ export class ExpenseController {
      *         description: Expense deleted (no content)
      *       400:
      *         $ref: '#/components/responses/ValidationError'
+     *       401:
+     *         $ref: '#/components/responses/Unauthorized'
+     *       403:
+     *         $ref: '#/components/responses/Forbidden'
      *       404:
      *         $ref: '#/components/responses/NotFound'
      *       500:

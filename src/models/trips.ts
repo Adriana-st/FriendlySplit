@@ -1,8 +1,9 @@
-import { Schema, model } from 'mongoose';
+import { Schema, Types, model } from 'mongoose';
 import { z } from 'zod';
 
 // What a trip looks like in the database
 export interface ITrip {
+  owner: Types.ObjectId; // the user who created the trip
   name: string;
   destination?: string;
   currency: string;
@@ -21,6 +22,8 @@ export interface TripInput {
 // A Trip is the top-level entity. Participants and Expenses both belong to one Trip.
 const tripSchema = new Schema<ITrip>(
   {
+    // Set from the access token when the trip is created, never from the request body
+    owner: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     name: { type: String, required: true, trim: true, minlength: 3, maxlength: 60 },
     destination: { type: String, trim: true, maxlength: 80 },
     currency: { type: String, required: true, uppercase: true, match: /^[A-Z]{3}$/ },
@@ -73,6 +76,8 @@ export const TripModel = model<ITrip>('Trip', tripSchema);
  *         - type: object
  *           properties:
  *             _id:
+ *               $ref: '#/components/schemas/ObjectId'
+ *             owner:
  *               $ref: '#/components/schemas/ObjectId'
  *         - $ref: '#/components/schemas/TripInput'
  *         - type: object

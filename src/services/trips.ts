@@ -7,8 +7,9 @@ import { notFound, unprocessable } from '../utils/errors';
 
 export class TripService {
 
-  async getAllTrips(query: TripQuery) {
-    const filter: Record<string, any> = {};
+  async getAllTrips(query: TripQuery, userId: string) {
+    // Only the logged-in user's own trips
+    const filter: Record<string, any> = { owner: userId };
 
     if (query.destination) {
       filter.destination = { $regex: escapeRegex(query.destination), $options: 'i' };
@@ -43,9 +44,10 @@ export class TripService {
     return await TripModel.findById(id).lean();
   }
 
-    async createTrip(tripData: TripInput): Promise<HydratedDocument<ITrip>> {
+    async createTrip(tripData: TripInput, userId: string): Promise<HydratedDocument<ITrip>> {
     const trip = new TripModel({
       ...tripData,
+      owner: userId, // from the access token, so a user can only create trips for themselves
       startDate: toDate(tripData.startDate),
       endDate: toDate(tripData.endDate),
     });
