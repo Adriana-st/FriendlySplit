@@ -35,11 +35,11 @@ export const UserModel = model<IUser>('User', userSchema);
  *         name:
  *           type: string
  *           maxLength: 60
- *           example: Adri
+ *           example: Sam
  *         email:
  *           type: string
  *           format: email
- *           example: adri@example.com
+ *           example: sam@example.com
  *         password:
  *           type: string
  *           minLength: 8
@@ -54,7 +54,7 @@ export const UserModel = model<IUser>('User', userSchema);
  *         email:
  *           type: string
  *           format: email
- *           example: adri@example.com
+ *           example: sam@example.com
  *         password:
  *           type: string
  *           example: a long password
@@ -66,10 +66,10 @@ export const UserModel = model<IUser>('User', userSchema);
  *           $ref: '#/components/schemas/ObjectId'
  *         name:
  *           type: string
- *           example: Adri
+ *           example: Sam
  *         email:
  *           type: string
- *           example: adri@example.com
+ *           example: sam@example.com
  */
 
 // Zod schemas for the body of POST /auth/register and POST /auth/login.
