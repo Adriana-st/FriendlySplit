@@ -48,3 +48,9 @@ export const handleError = (res: Response, error: unknown, message: string): voi
   console.error(message, error);
   res.status(500).json({ message });
 };
+
+/** 401 - not logged in, wrong email or password, or a bad refresh token. */
+export const unauthorized = (message: string): HttpError => new HttpError(401, message);
+
+/** 403 - logged in, but this is someone else's data. */
+export const forbidden = (message: string): HttpError => new HttpError(403, message);

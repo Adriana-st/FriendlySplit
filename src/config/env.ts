@@ -8,6 +8,9 @@ const envSchema = z.object({
     NODE_ENV: z.enum(["development", "test", "production"]),
     MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
     MONGODB_TEST_URI: z.string().min(1, "MONGODB_TEST_URI is required"),
+    JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"), 
+    JWT_EXPIRES_IN: z.string().default("2m"),                                  
+    CORS_ORIGIN: z.string().default("http://localhost:4200"),                  
 });
 
 const result = envSchema.safeParse(process.env);
@@ -23,4 +26,7 @@ export const env = {
     nodeEnv: result.data.NODE_ENV,
     mongoURI: result.data.MONGODB_URI,
     mongoTestURI: result.data.MONGODB_TEST_URI,
+    jwtSecret: result.data.JWT_SECRET,
+    jwtExpiresIn: result.data.JWT_EXPIRES_IN,
+    corsOrigin: result.data.CORS_ORIGIN,
 };
