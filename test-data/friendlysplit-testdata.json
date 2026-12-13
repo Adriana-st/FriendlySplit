@@ -1,8 +1,12 @@
 {
+  "users": [
+    {"_id": "64f0000000000000000000b1", "name": "Adri", "email": "adri@example.com", "password": "Adri-password-1"},
+    {"_id": "64f0000000000000000000b2", "name": "Tom", "email": "tom@example.com", "password": "Tom-password-2"}
+  ],
   "trips": [
-    {"_id": "64f000000000000000000001", "name": "Lisbon City Break", "destination": "Lisbon", "currency": "EUR", "startDate": "2026-07-01", "endDate": "2026-07-08"},
-    {"_id": "64f000000000000000000002", "name": "Wild Atlantic Way Road Trip", "destination": "Donegal", "currency": "EUR", "startDate": "2026-09-04", "endDate": "2026-09-07"},
-    {"_id": "64f000000000000000000003", "name": "Edinburgh Festival Weekend", "destination": "Edinburgh", "currency": "GBP", "startDate": "2026-08-10", "endDate": "2026-08-15"}
+    {"_id": "64f000000000000000000001", "owner": "64f0000000000000000000b1", "name": "Lisbon City Break", "destination": "Lisbon", "currency": "EUR", "startDate": "2026-07-01", "endDate": "2026-07-08"},
+    {"_id": "64f000000000000000000002", "owner": "64f0000000000000000000b1", "name": "Wild Atlantic Way Road Trip", "destination": "Donegal", "currency": "EUR", "startDate": "2026-09-04", "endDate": "2026-09-07"},
+    {"_id": "64f000000000000000000003", "owner": "64f0000000000000000000b2", "name": "Edinburgh Festival Weekend", "destination": "Edinburgh", "currency": "GBP", "startDate": "2026-08-10", "endDate": "2026-08-15"}
   ],
   "participants": [
     {"_id": "64f00000000000000000a001", "trip": "64f000000000000000000001", "name": "Adri", "email": "adri@example.com"},

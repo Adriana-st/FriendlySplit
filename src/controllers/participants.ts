@@ -53,6 +53,10 @@ export class ParticipantController {
      *                   $ref: '#/components/schemas/ListMeta'
      *       400:
      *         $ref: '#/components/responses/ValidationError'
+     *       401:
+     *         $ref: '#/components/responses/Unauthorized'
+     *       403:
+     *         $ref: '#/components/responses/Forbidden'
      *       404:
      *         $ref: '#/components/responses/NotFound'
      *       500:
@@ -87,6 +91,10 @@ export class ParticipantController {
      *               $ref: '#/components/schemas/Participant'
      *       400:
      *         $ref: '#/components/responses/ValidationError'
+     *       401:
+     *         $ref: '#/components/responses/Unauthorized'
+     *       403:
+     *         $ref: '#/components/responses/Forbidden'
      *       404:
      *         $ref: '#/components/responses/NotFound'
      *       500:
@@ -133,6 +141,10 @@ export class ParticipantController {
      *               $ref: '#/components/schemas/Participant'
      *       400:
      *         $ref: '#/components/responses/ValidationError'
+     *       401:
+     *         $ref: '#/components/responses/Unauthorized'
+     *       403:
+     *         $ref: '#/components/responses/Forbidden'
      *       404:
      *         $ref: '#/components/responses/NotFound'
      *       409:
@@ -175,6 +187,10 @@ export class ParticipantController {
      *               $ref: '#/components/schemas/Participant'
      *       400:
      *         $ref: '#/components/responses/ValidationError'
+     *       401:
+     *         $ref: '#/components/responses/Unauthorized'
+     *       403:
+     *         $ref: '#/components/responses/Forbidden'
      *       404:
      *         $ref: '#/components/responses/NotFound'
      *       409:
@@ -215,6 +231,10 @@ export class ParticipantController {
      *         description: Participant removed (no content)
      *       400:
      *         $ref: '#/components/responses/ValidationError'
+     *       401:
+     *         $ref: '#/components/responses/Unauthorized'
+     *       403:
+     *         $ref: '#/components/responses/Forbidden'
      *       404:
      *         $ref: '#/components/responses/NotFound'
      *       409:

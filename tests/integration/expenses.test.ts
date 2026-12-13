@@ -1,6 +1,5 @@
-import request from "supertest";
-import { app } from "../../src/app";
 import {
+  api,
   MISSING_ID,
   clearDb,
   expenseData,
@@ -17,7 +16,7 @@ const sum = (splits: { share: number }[]) => splits.reduce((total, s) => total +
 describe('POST /api/v1/trips/:tripId/expenses', () => {
   it('creates an expense with explicit splits (201)', async () => {
     const { trip, adri, maria } = await makeTripWithPeople();
-    const res = await request(app)
+    const res = await api
       .post(`/api/v1/trips/${trip._id}/expenses`)
       .send(
         expenseData(adri._id, {
@@ -53,8 +52,8 @@ describe('POST /api/v1/trips/:tripId/expenses', () => {
 
   it('accepts an expense dated on the first and last day of the trip', async () => {
     const { trip, adri } = await makeTripWithPeople();
-    expect((await request(app).post(`/api/v1/trips/${trip._id}/expenses`).send(expenseData(adri._id, { date: '2026-07-01' }))).status).toBe(201);
-    expect((await request(app).post(`/api/v1/trips/${trip._id}/expenses`).send(expenseData(adri._id, { date: '2026-07-08' }))).status).toBe(201);
+    expect((await api.post(`/api/v1/trips/${trip._id}/expenses`).send(expenseData(adri._id, { date: '2026-07-01' }))).status).toBe(201);
+    expect((await api.post(`/api/v1/trips/${trip._id}/expenses`).send(expenseData(adri._id, { date: '2026-07-08' }))).status).toBe(201);
   });
 
   describe('fails validation (400)', () => {
@@ -67,12 +66,11 @@ describe('POST /api/v1/trips/:tripId/expenses', () => {
       ['category is not allowed', { category: 'gambling' }, 'category'],
       ['date is not a real date', { date: '2026-13-45' }, 'date'],
       ['paidBy is not a valid id', { paidBy: 'adri' }, 'paidBy'],
-      ['an unknown property is sent', { discount: 10 }, ''],
     ];
 
     it.each(cases)('when %s', async (_label, overrides, field) => {
       const { trip, adri } = await makeTripWithPeople();
-      const res = await request(app).post(`/api/v1/trips/${trip._id}/expenses`).send(expenseData(adri._id, overrides));
+      const res = await api.post(`/api/v1/trips/${trip._id}/expenses`).send(expenseData(adri._id, overrides));
 
       expect(res.status).toBe(400);
       if (field) expect(res.body.errors.map((e: { path: string }) => e.path)).toContain(field);
@@ -80,7 +78,7 @@ describe('POST /api/v1/trips/:tripId/expenses', () => {
 
     it('when the shares do not add up to the amount', async () => {
       const { trip, adri, maria } = await makeTripWithPeople();
-      const res = await request(app)
+      const res = await api
         .post(`/api/v1/trips/${trip._id}/expenses`)
         .send(
           expenseData(adri._id, {
@@ -93,12 +91,12 @@ describe('POST /api/v1/trips/:tripId/expenses', () => {
         );
 
       expect(res.status).toBe(400);
-      expect(res.body.errors[0].message).toMatch(/Shares must add up to the amount \(5000\) but add up to 4000/);
+      expect(res.body.errors[0].message).toMatch('Shares must add up to exactly the amount');
     });
 
     it('when a participant appears twice in splits', async () => {
       const { trip, adri } = await makeTripWithPeople();
-      const res = await request(app)
+      const res = await api
         .post(`/api/v1/trips/${trip._id}/expenses`)
         .send(
           expenseData(adri._id, {
@@ -114,7 +112,7 @@ describe('POST /api/v1/trips/:tripId/expenses', () => {
 
     it('when a share is negative or has a decimal', async () => {
       const { trip, adri, maria } = await makeTripWithPeople();
-      const res = await request(app)
+      const res = await api
         .post(`/api/v1/trips/${trip._id}/expenses`)
         .send(
           expenseData(adri._id, {
@@ -129,10 +127,20 @@ describe('POST /api/v1/trips/:tripId/expenses', () => {
     });
   });
 
+  it('ignores unknown properties and does not save them (201)', async () => {
+    const { trip, adri } = await makeTripWithPeople();
+    const res = await api
+      .post(`/api/v1/trips/${trip._id}/expenses`)
+      .send(expenseData(adri._id, { discount: 10 }));
+
+    expect(res.status).toBe(201);
+    expect(res.body).not.toHaveProperty('discount');
+  });
+
   describe('breaks a business rule (422)', () => {
     it('when the date is outside the trip', async () => {
       const { trip, adri } = await makeTripWithPeople();
-      const res = await request(app).post(`/api/v1/trips/${trip._id}/expenses`).send(expenseData(adri._id, { date: '2026-07-09' }));
+      const res = await api.post(`/api/v1/trips/${trip._id}/expenses`).send(expenseData(adri._id, { date: '2026-07-09' }));
       expect(res.status).toBe(422);
       expect(res.body.message).toMatch(/2026-07-01 to 2026-07-08/);
     });
@@ -142,7 +150,7 @@ describe('POST /api/v1/trips/:tripId/expenses', () => {
       const otherTrip = await makeTrip({ name: 'Other trip' });
       const stranger = await makeParticipant(otherTrip._id, 'Stranger');
 
-      const res = await request(app).post(`/api/v1/trips/${trip._id}/expenses`).send(expenseData(stranger._id));
+      const res = await api.post(`/api/v1/trips/${trip._id}/expenses`).send(expenseData(stranger._id));
       expect(res.status).toBe(422);
       expect(res.body.message).toMatch(/paidBy/);
     });
@@ -152,7 +160,7 @@ describe('POST /api/v1/trips/:tripId/expenses', () => {
       const otherTrip = await makeTrip({ name: 'Other trip' });
       const stranger = await makeParticipant(otherTrip._id, 'Stranger');
 
-      const res = await request(app)
+      const res = await api
         .post(`/api/v1/trips/${trip._id}/expenses`)
         .send(
           expenseData(adri._id, {
@@ -169,7 +177,7 @@ describe('POST /api/v1/trips/:tripId/expenses', () => {
   });
 
   it('returns 404 when the trip does not exist', async () => {
-    const res = await request(app).post(`/api/v1/trips/${MISSING_ID}/expenses`).send(expenseData(MISSING_ID));
+    const res = await api.post(`/api/v1/trips/${MISSING_ID}/expenses`).send(expenseData(MISSING_ID));
     expect(res.status).toBe(404);
   });
 });
@@ -187,7 +195,7 @@ describe('GET /api/v1/trips/:tripId/expenses', () => {
 
   it('lists the expenses of the trip, newest first by default', async () => {
     const { trip } = await seed();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses`);
 
     expect(res.status).toBe(200);
     expect(res.body.meta.total).toBe(4);
@@ -204,67 +212,67 @@ describe('GET /api/v1/trips/:tripId/expenses', () => {
     const { trip: otherTrip, adri } = await makeTripWithPeople();
     await makeExpense(otherTrip._id, adri._id);
 
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses`);
     expect(res.body.meta.total).toBe(4);
   });
 
   it('filters by category', async () => {
     const { trip } = await seed();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses?category=food`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses?category=food`);
     expect(res.body.data).toHaveLength(2);
     expect(res.body.data.every((e: { category: string }) => e.category === 'food')).toBe(true);
   });
 
   it('filters by who paid', async () => {
     const { trip, maria } = await seed();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses?paidBy=${maria._id}`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses?paidBy=${maria._id}`);
     expect(res.body.data.map((e: { description: string }) => e.description).sort()).toEqual(['Seafood dinner', 'Tram 28 tickets']);
   });
 
   it('filters by amount range', async () => {
     const { trip } = await seed();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses?minAmount=1000&maxAmount=10000`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses?minAmount=1000&maxAmount=10000`);
     expect(res.body.data.map((e: { amount: number }) => e.amount).sort((a: number, b: number) => a - b)).toEqual([1800, 9000]);
   });
 
   it('filters by date range', async () => {
     const { trip } = await seed();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses?from=2026-07-02&to=2026-07-03`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses?from=2026-07-02&to=2026-07-03`);
     expect(res.body.data.map((e: { description: string }) => e.description).sort()).toEqual(['Pastel de nata', 'Tram 28 tickets']);
   });
 
   it('searches the description (case-insensitive)', async () => {
     const { trip } = await seed();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses?search=DINNER`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses?search=DINNER`);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].description).toBe('Seafood dinner');
   });
 
   it('combines several filters', async () => {
     const { trip, maria } = await seed();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses?category=food&paidBy=${maria._id}`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses?category=food&paidBy=${maria._id}`);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].description).toBe('Seafood dinner');
   });
 
   it('sorts by amount ascending and descending', async () => {
     const { trip } = await seed();
-    const asc = await request(app).get(`/api/v1/trips/${trip._id}/expenses?sort=amount`);
+    const asc = await api.get(`/api/v1/trips/${trip._id}/expenses?sort=amount`);
     expect(asc.body.data.map((e: { amount: number }) => e.amount)).toEqual([900, 1800, 9000, 45000]);
-    const desc = await request(app).get(`/api/v1/trips/${trip._id}/expenses?sort=-amount`);
+    const desc = await api.get(`/api/v1/trips/${trip._id}/expenses?sort=-amount`);
     expect(desc.body.data.map((e: { amount: number }) => e.amount)).toEqual([45000, 9000, 1800, 900]);
   });
 
   it('pages the results', async () => {
     const { trip } = await seed();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses?sort=amount&limit=3&page=2`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses?sort=amount&limit=3&page=2`);
     expect(res.body.data.map((e: { amount: number }) => e.amount)).toEqual([45000]);
     expect(res.body.meta).toEqual({ page: 2, limit: 3, total: 4, totalPages: 2 });
   });
 
   it('returns only the requested fields (projection)', async () => {
     const { trip } = await seed();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses?fields=description,amount`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses?fields=description,amount`);
     expect(Object.keys(res.body.data[0]).sort()).toEqual(['_id', 'amount', 'description']);
   });
 
@@ -279,12 +287,12 @@ describe('GET /api/v1/trips/:tripId/expenses', () => {
     ['a MongoDB operator in the query string', 'amount[$gt]=0'],
   ])('rejects %s (400)', async (_label, queryString) => {
     const { trip } = await makeTripWithPeople();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses?${queryString}`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses?${queryString}`);
     expect(res.status).toBe(400);
   });
 
   it('returns 404 when the trip does not exist', async () => {
-    const res = await request(app).get(`/api/v1/trips/${MISSING_ID}/expenses`);
+    const res = await api.get(`/api/v1/trips/${MISSING_ID}/expenses`);
     expect(res.status).toBe(404);
   });
 });
@@ -293,14 +301,14 @@ describe('GET /api/v1/trips/:tripId/expenses/:expenseId', () => {
   it('returns one expense (200)', async () => {
     const { trip, adri } = await makeTripWithPeople();
     const expense = await makeExpense(trip._id, adri._id);
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses/${expense._id}`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses/${expense._id}`);
     expect(res.status).toBe(200);
     expect(res.body._id).toBe(expense._id);
   });
 
   it('returns 404 when the expense does not exist', async () => {
     const { trip } = await makeTripWithPeople();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses/${MISSING_ID}`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses/${MISSING_ID}`);
     expect(res.status).toBe(404);
     expect(res.body.message).toBe('Expense not found');
   });
@@ -309,13 +317,13 @@ describe('GET /api/v1/trips/:tripId/expenses/:expenseId', () => {
     const { trip: tripA, adri } = await makeTripWithPeople();
     const { trip: tripB } = await makeTripWithPeople();
     const expense = await makeExpense(tripA._id, adri._id);
-    const res = await request(app).get(`/api/v1/trips/${tripB._id}/expenses/${expense._id}`);
+    const res = await api.get(`/api/v1/trips/${tripB._id}/expenses/${expense._id}`);
     expect(res.status).toBe(404);
   });
 
   it('returns 400 for a malformed id', async () => {
     const { trip } = await makeTripWithPeople();
-    const res = await request(app).get(`/api/v1/trips/${trip._id}/expenses/xyz`);
+    const res = await api.get(`/api/v1/trips/${trip._id}/expenses/xyz`);
     expect(res.status).toBe(400);
   });
 });
@@ -325,7 +333,7 @@ describe('PUT /api/v1/trips/:tripId/expenses/:expenseId', () => {
     const { trip, adri, maria } = await makeTripWithPeople();
     const expense = await makeExpense(trip._id, adri._id);
 
-    const res = await request(app)
+    const res = await api
       .put(`/api/v1/trips/${trip._id}/expenses/${expense._id}`)
       .send(
         expenseData(maria._id, {
@@ -342,13 +350,13 @@ describe('PUT /api/v1/trips/:tripId/expenses/:expenseId', () => {
     expect(res.body).toMatchObject({ description: 'Corrected dinner', amount: 7000, paidBy: maria._id });
     expect(sum(res.body.splits)).toBe(7000);
 
-    const check = await request(app).get(`/api/v1/trips/${trip._id}/expenses/${expense._id}`);
+    const check = await api.get(`/api/v1/trips/${trip._id}/expenses/${expense._id}`);
     expect(check.body.description).toBe('Corrected dinner');
   });
 
   it('returns 404 when the expense does not exist', async () => {
     const { trip, adri } = await makeTripWithPeople();
-    const res = await request(app).put(`/api/v1/trips/${trip._id}/expenses/${MISSING_ID}`).send(expenseData(adri._id));
+    const res = await api.put(`/api/v1/trips/${trip._id}/expenses/${MISSING_ID}`).send(expenseData(adri._id));
     expect(res.status).toBe(404);
   });
 
@@ -356,19 +364,19 @@ describe('PUT /api/v1/trips/:tripId/expenses/:expenseId', () => {
     const { trip, adri } = await makeTripWithPeople();
     const expense = await makeExpense(trip._id, adri._id, { amount: 6000 });
 
-    const res = await request(app)
+    const res = await api
       .put(`/api/v1/trips/${trip._id}/expenses/${expense._id}`)
       .send(expenseData(adri._id, { amount: -1 }));
     expect(res.status).toBe(400);
 
-    const check = await request(app).get(`/api/v1/trips/${trip._id}/expenses/${expense._id}`);
+    const check = await api.get(`/api/v1/trips/${trip._id}/expenses/${expense._id}`);
     expect(check.body.amount).toBe(6000);
   });
 
   it('returns 422 when the new date is outside the trip', async () => {
     const { trip, adri } = await makeTripWithPeople();
     const expense = await makeExpense(trip._id, adri._id);
-    const res = await request(app)
+    const res = await api
       .put(`/api/v1/trips/${trip._id}/expenses/${expense._id}`)
       .send(expenseData(adri._id, { date: '2027-01-01' }));
     expect(res.status).toBe(422);
@@ -380,14 +388,14 @@ describe('DELETE /api/v1/trips/:tripId/expenses/:expenseId', () => {
     const { trip, adri } = await makeTripWithPeople();
     const expense = await makeExpense(trip._id, adri._id);
 
-    const res = await request(app).delete(`/api/v1/trips/${trip._id}/expenses/${expense._id}`);
+    const res = await api.delete(`/api/v1/trips/${trip._id}/expenses/${expense._id}`);
     expect(res.status).toBe(204);
-    expect((await request(app).get(`/api/v1/trips/${trip._id}/expenses/${expense._id}`)).status).toBe(404);
+    expect((await api.get(`/api/v1/trips/${trip._id}/expenses/${expense._id}`)).status).toBe(404);
   });
 
   it('returns 404 when the expense does not exist', async () => {
     const { trip } = await makeTripWithPeople();
-    const res = await request(app).delete(`/api/v1/trips/${trip._id}/expenses/${MISSING_ID}`);
+    const res = await api.delete(`/api/v1/trips/${trip._id}/expenses/${MISSING_ID}`);
     expect(res.status).toBe(404);
   });
 
@@ -396,8 +404,8 @@ describe('DELETE /api/v1/trips/:tripId/expenses/:expenseId', () => {
     const { trip: tripB } = await makeTripWithPeople();
     const expense = await makeExpense(tripA._id, adri._id);
 
-    const res = await request(app).delete(`/api/v1/trips/${tripB._id}/expenses/${expense._id}`);
+    const res = await api.delete(`/api/v1/trips/${tripB._id}/expenses/${expense._id}`);
     expect(res.status).toBe(404);
-    expect((await request(app).get(`/api/v1/trips/${tripA._id}/expenses/${expense._id}`)).status).toBe(200);
+    expect((await api.get(`/api/v1/trips/${tripA._id}/expenses/${expense._id}`)).status).toBe(200);
   });
 });

@@ -1,0 +1,156 @@
+# Manual tests for authentication (REST Client in VS Code)
+# Before you start: npm run seed (creates the two users below), then npm run dev
+#   Adri: adri@example.com / Adri-password-1   (owns Lisbon and Wild Atlantic Way)
+#   Tom:  tom@example.com  / Tom-password-2    (owns Edinburgh)
+# Run the requests from top to bottom. The expected status is in each ### title.
+
+@baseUrl = http://localhost:3000/api/v1
+# Lisbon City Break, owned by Adri in the seed data
+@adrisTrip = 64f000000000000000000001
+
+######## REGISTER ########
+
+### A1 Register a new user - expect 201, email lower-cased, no passwordHash in the body
+POST {{baseUrl}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "name": "Maria",
+  "email": "Maria@Example.com",
+  "password": "a long password"
+}
+
+### A2 Register an email that already exists - expect 409 "An account with that email already exists"
+POST {{baseUrl}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "name": "Adri again",
+  "email": "adri@example.com",
+  "password": "another password"
+}
+
+### A3 Register with bad data - expect 400 (name, email and password errors)
+POST {{baseUrl}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "name": "",
+  "email": "not-an-email",
+  "password": "short"
+}
+
+######## LOGIN ########
+
+### A4 Login as Adri - expect 200 { token } and a Set-Cookie: refreshToken=...; HttpOnly header
+# @name login
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "adri@example.com",
+  "password": "Adri-password-1"
+}
+
+### A5 Wrong password - expect 401 "Invalid email or password"
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "adri@example.com",
+  "password": "wrong password"
+}
+
+### A6 Unknown email - expect 401 with the SAME message as A5
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "nobody@example.com",
+  "password": "Adri-password-1"
+}
+
+# The requests below read Adri's access token straight from the A4 response.
+# It lasts 2 minutes: if you get 401 "Invalid or expired token", send A4 again.
+
+######## PROTECTED ROUTES (access token) ########
+
+### A7 Trips with NO token - expect 401 "Missing or invalid Authorization header"
+GET {{baseUrl}}/trips HTTP/1.1
+
+### A8 Trips with Adri's token - expect 200 and only Adri's two trips
+GET {{baseUrl}}/trips HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
+
+### A9 Trips with a made-up token - expect 401 "Invalid or expired token"
+GET {{baseUrl}}/trips HTTP/1.1
+Authorization: Bearer not.a.realtoken
+
+### A10 Me with the token - expect 200 { _id, name, email }
+GET {{baseUrl}}/auth/me HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
+
+######## OWNERSHIP (403) ########
+
+### A11 Login as Tom - expect 200
+# @name loginTom
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "tom@example.com",
+  "password": "Tom-password-2"
+}
+
+# A12 to A14 read Tom's token straight from the A11 response (send A11 again after 2 minutes).
+
+### A12 Tom changes Adri's trip - expect 403 "This trip belongs to another user"
+PUT {{baseUrl}}/trips/{{adrisTrip}} HTTP/1.1
+Authorization: Bearer {{loginTom.response.body.token}}
+Content-Type: application/json
+
+{
+  "name": "Taken over by Tom",
+  "currency": "EUR",
+  "startDate": "2026-07-01",
+  "endDate": "2026-07-08"
+}
+
+### A13 Tom reads the expenses on Adri's trip - expect 403
+GET {{baseUrl}}/trips/{{adrisTrip}}/expenses HTTP/1.1
+Authorization: Bearer {{loginTom.response.body.token}}
+
+### A14 Tom lists trips - expect 200 with only Edinburgh
+GET {{baseUrl}}/trips HTTP/1.1
+Authorization: Bearer {{loginTom.response.body.token}}
+
+######## REFRESH AND LOGOUT (refresh-token cookie) ########
+# Run A4 (login) first, then A15 to A19 in order.
+# @no-cookie-jar stops REST Client sending cookies it remembered by itself,
+# so each request sends exactly the cookie we give it.
+
+### A15 Refresh with the login cookie - expect 200 { token } and a NEW Set-Cookie
+# In Compass, the document in refreshtokens is replaced by a new one
+# @name refresh1
+# @no-cookie-jar
+POST {{baseUrl}}/auth/refresh HTTP/1.1
+Cookie: {{login.response.headers.Set-Cookie}}
+
+### A16 Refresh again with the OLD login cookie - expect 401 (each refresh token works once)
+# @no-cookie-jar
+POST {{baseUrl}}/auth/refresh HTTP/1.1
+Cookie: {{login.response.headers.Set-Cookie}}
+
+### A17 Logout with the new cookie - expect 204, a Set-Cookie that clears refreshToken, document deleted
+# @no-cookie-jar
+POST {{baseUrl}}/auth/logout HTTP/1.1
+Cookie: {{refresh1.response.headers.Set-Cookie}}
+
+### A18 Refresh after logout - expect 401 "Invalid or expired refresh token"
+# @no-cookie-jar
+POST {{baseUrl}}/auth/refresh HTTP/1.1
+Cookie: {{refresh1.response.headers.Set-Cookie}}
+
+### A19 Refresh with no cookie - expect 401 "No refresh token"
+# @no-cookie-jar
+POST {{baseUrl}}/auth/refresh HTTP/1.1

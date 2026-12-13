@@ -1,6 +1,16 @@
 import mongoose from "mongoose";
 import request from "supertest";
 import { app } from "../src/app";
+import { AuthService } from "../src/services/auth";
+
+// a logged-in user for the tests
+
+/** The user every test acts as. No user document is needed: authenticateJWT only checks the token's signature. */
+export const TEST_USER_ID = '64b7f0f0f0f0f0f0f0f0f0aa';
+export const testToken = new AuthService().createToken({ sub: TEST_USER_ID, email: 'test@example.com', name: 'Test' });
+
+/** A supertest agent: like request(app), but sends the test user's token with every request. */
+export const api = request.agent(app).set('Authorization', `Bearer ${testToken}`);
 
 /** Empties every collection - called before each test so tests cannot affect each other. */
 export const clearDb = async (): Promise<void> => {
@@ -22,13 +32,13 @@ export const tripData = (overrides: Record<string, unknown> = {}) => ({
 });
 
 export const makeTrip = async (overrides: Record<string, unknown> = {}) => {
-    const res = await request(app).post('/api/v1/trips').send(tripData(overrides));
+    const res = await api.post('/api/v1/trips').send(tripData(overrides));
     if (res.status !== 201) throw new Error(`makeTrip failed: ${res.status} ${JSON.stringify(res.body)}`);
     return res.body as { _id: string; name: string; startDate: string; endDate: string };
 };
 
 export const makeParticipant = async (tripId: string, name = 'Adri', email?: string) => {
-    const res = await request(app)
+    const res = await api
         .post(`/api/v1/trips/${tripId}/participants`)
         .send({ name, email: email ?? `${name.toLowerCase()}@example.com` });
     if (res.status !== 201) throw new Error(`makeParticipant failed: ${res.status} ${JSON.stringify(res.body)}`);
@@ -54,7 +64,7 @@ export const expenseData = (paidBy: string, overrides: Record<string, unknown> =
 });
 
 export const makeExpense = async (tripId: string, paidBy: string, overrides: Record<string, unknown> = {}) => {
-    const res = await request(app).post(`/api/v1/trips/${tripId}/expenses`).send(expenseData(paidBy, overrides));
+    const res = await api.post(`/api/v1/trips/${tripId}/expenses`).send(expenseData(paidBy, overrides));
     if (res.status !== 201) throw new Error(`makeExpense failed: ${res.status} ${JSON.stringify(res.body)}`);
     return res.body as {
         _id: string;

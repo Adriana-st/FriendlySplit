@@ -19,13 +19,24 @@ const options: swaggerJSDoc.Options = {
                 url: "/api/v1",
             },
         ],
+        // Every route needs an access token unless its own docs say security: []
+        security: [{ BearerAuth: [] }],
         tags: [
+            { name: 'Auth' },
             { name: 'Trips' },
             { name: 'Participants' },
             { name: 'Expenses' },
             { name: 'Balances' },
         ],
         components: {
+            securitySchemes: {
+                BearerAuth: {
+                    type: 'http',
+                    scheme: 'bearer',
+                    bearerFormat: 'JWT',
+                    description: 'Access token from POST /auth/login or POST /auth/refresh',
+                },
+            },
             parameters: {
                 TripId: {
                     in: 'path',
@@ -62,6 +73,14 @@ const options: swaggerJSDoc.Options = {
                 },
             },
             responses: {
+                Unauthorized: {
+                    description: 'Missing, invalid or expired access token',
+                    content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
+                },
+                Forbidden: {
+                    description: 'The trip belongs to another user',
+                    content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } },
+                },
                 ValidationError: {
                     description: 'The request failed validation (bad body, query string or id)',
                     content: { 'application/json': { schema: { $ref: '#/components/schemas/ValidationErrorBody' } } },

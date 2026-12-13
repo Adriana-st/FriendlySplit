@@ -74,13 +74,15 @@ export class TripController {
    *                   $ref: '#/components/schemas/ListMeta'
    *       400:
    *         $ref: '#/components/responses/ValidationError'
+   *       401:
+   *         $ref: '#/components/responses/Unauthorized'
    *       500:
    *         description: Internal server error
    */
-  getTrips = async (_req: Request, res: Response): Promise<void> => {
+  getTrips = async (req: Request, res: Response): Promise<void> => {
     try {
       const query = res.locals.query as TripQuery;
-      const { trips, total } = await tripService.getAllTrips(query);
+      const { trips, total } = await tripService.getAllTrips(query, req.user!.sub);
       res.status(200).json(listResponse(trips, query.page, query.limit, total));
     } catch (error) {
       handleError(res, error, 'Error fetching trips');
@@ -105,6 +107,10 @@ export class TripController {
    *               $ref: '#/components/schemas/Trip'
    *       400:
    *         $ref: '#/components/responses/ValidationError'
+   *       401:
+   *         $ref: '#/components/responses/Unauthorized'
+   *       403:
+   *         $ref: '#/components/responses/Forbidden'
    *       404:
    *         $ref: '#/components/responses/NotFound'
    *       500:
@@ -150,12 +156,14 @@ export class TripController {
    *               $ref: '#/components/schemas/Trip'
    *       400:
    *         $ref: '#/components/responses/ValidationError'
+   *       401:
+   *         $ref: '#/components/responses/Unauthorized'
    *       500:
    *         description: Internal server error
    */
   createTrip = async (req: Request, res: Response): Promise<void> => {
     try {
-      const newTrip = await tripService.createTrip(req.body);
+      const newTrip = await tripService.createTrip(req.body, req.user!.sub);
       res.status(201).location(`/api/v1/trips/${newTrip._id}`).json(newTrip);
     } catch (error) {
       handleError(res, error, 'Error creating trip');
@@ -187,6 +195,10 @@ export class TripController {
    *               $ref: '#/components/schemas/Trip'
    *       400:
    *         $ref: '#/components/responses/ValidationError'
+   *       401:
+   *         $ref: '#/components/responses/Unauthorized'
+   *       403:
+   *         $ref: '#/components/responses/Forbidden'
    *       404:
    *         $ref: '#/components/responses/NotFound'
    *       422:
@@ -222,6 +234,10 @@ export class TripController {
    *         description: Trip deleted (no content)
    *       400:
    *         $ref: '#/components/responses/ValidationError'
+   *       401:
+   *         $ref: '#/components/responses/Unauthorized'
+   *       403:
+   *         $ref: '#/components/responses/Forbidden'
    *       404:
    *         $ref: '#/components/responses/NotFound'
    *       500:

@@ -1,14 +1,15 @@
 import { HydratedDocument } from 'mongoose';
 import { ITrip, TripInput, TripModel, TripQuery } from '../models/trips';
-import { buildSelect, buildSort, escapeRegex, paginate, toDate } from '../utils/helpers';
+import { buildSort, escapeRegex, paginate, toDate } from '../utils/helpers';
 import { ParticipantModel } from '../models/participants';
 import { ExpenseModel } from '../models/expenses';
 import { notFound, unprocessable } from '../utils/errors';
 
 export class TripService {
 
-  async getAllTrips(query: TripQuery) {
-    const filter: Record<string, any> = {};
+  async getAllTrips(query: TripQuery, userId: string) {
+    // Only the logged-in user's own trips
+    const filter: Record<string, any> = { owner: userId };
 
     if (query.destination) {
       filter.destination = { $regex: escapeRegex(query.destination), $options: 'i' };
@@ -28,7 +29,7 @@ export class TripService {
 
     const [trips, total] = await Promise.all([
       TripModel.find(filter)
-        .select(buildSelect(query.fields))
+                .select(query.fields ? query.fields.split(',').join(' ') : '') // "name,currency" -> "name currency"; '' means all fields
         .sort({ ...buildSort(query.sort), _id: 1 })
         .skip(skip)
         .limit(limit)
@@ -43,9 +44,10 @@ export class TripService {
     return await TripModel.findById(id).lean();
   }
 
-    async createTrip(tripData: TripInput): Promise<HydratedDocument<ITrip>> {
+    async createTrip(tripData: TripInput, userId: string): Promise<HydratedDocument<ITrip>> {
     const trip = new TripModel({
       ...tripData,
+      owner: userId, // from the access token, so a user can only create trips for themselves
       startDate: toDate(tripData.startDate),
       endDate: toDate(tripData.endDate),
     });
