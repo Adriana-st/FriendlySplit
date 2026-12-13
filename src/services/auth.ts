@@ -1,0 +1,141 @@
+import argon2 from 'argon2';
+import crypto from 'node:crypto';
+import jwt from 'jsonwebtoken';
+import { Types, mongo } from 'mongoose';
+import { UserModel } from '../models/users';
+import { RefreshTokenModel } from '../models/refreshToken';
+import { conflict, unauthorized } from '../utils/errors';
+import { env } from '../config/env';
+
+// What goes inside the access token (JWT). Anyone can read a JWT payload, so nothing secret.
+export interface TokenPayload {
+  sub: string;   // the user's _id
+  email: string;
+  name: string;
+}
+
+// What login and refresh hand back to the controller
+export interface AuthTokens {
+  accessToken: string;  // short-lived JWT, sent in the JSON body
+  refreshToken: string; // long-lived random string, sent as an httpOnly cookie
+}
+
+// A user as the API sends it back (no password hash)
+export interface PublicUser {
+  _id: string;
+  name: string;
+  email: string;
+}
+
+// How long a refresh token lasts
+export const REFRESH_TOKEN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+// OWASP minimum for Argon2id: 19 MiB memory, 2 iterations, 1 thread
+const hashOptions = {
+  type: argon2.argon2id,
+  memoryCost: 19456,
+  timeCost: 2,
+  parallelism: 1,
+} as const;
+
+export class AuthService {
+
+  async register(name: string, email: string, password: string): Promise<PublicUser> {
+    const passwordHash = await argon2.hash(password, hashOptions);
+    try {
+      const user = await UserModel.create({ name, email, passwordHash });
+      return { _id: user._id.toString(), name: user.name, email: user.email };
+    } catch (error) {
+      if (error instanceof mongo.MongoServerError && error.code === 11000) {
+        throw conflict('An account with that email already exists');
+      }
+      throw error;
+    }
+  }
+
+  async login(email: string, password: string): Promise<AuthTokens> {
+    const user = await UserModel.findOne({ email }).select('+passwordHash');
+    // Same message for an unknown email and a wrong password, so nobody can find out who has an account
+    if (!user) throw unauthorized('Invalid email or password');
+
+    const valid = await argon2.verify(user.passwordHash, password);
+    if (!valid) throw unauthorized('Invalid email or password');
+
+    // If the hash settings were raised since they registered, upgrade the hash now
+    if (argon2.needsRehash(user.passwordHash, hashOptions)) {
+      user.passwordHash = await argon2.hash(password, hashOptions);
+      await user.save();
+    }
+
+    return this.issueTokens(user);
+  }
+
+  async getUserById(id: string): Promise<PublicUser> {
+    const user = await UserModel.findById(id).lean();
+    // The token is genuine but its user was deleted, so it should no longer be accepted
+    if (!user) throw unauthorized('User not found');
+    return { _id: user._id.toString(), name: user.name, email: user.email };
+  }
+
+  // Swap a refresh token for a new access token and a new refresh token.
+  // The old refresh token is deleted, so each one can only be used once (rotation).
+  async refresh(refreshToken: string): Promise<AuthTokens> {
+    const stored = await RefreshTokenModel.findOneAndDelete({
+      tokenHash: this.hashRefreshToken(refreshToken),
+    });
+
+    // The TTL index removes expired tokens, but only about once a minute, so check the date too
+    if (!stored || stored.expiresAt < new Date()) {
+      throw unauthorized('Invalid or expired refresh token');
+    }
+
+    const user = await UserModel.findById(stored.userId);
+    if (!user) throw unauthorized('User not found');
+
+    return this.issueTokens(user);
+  }
+
+  // Deleting the stored refresh token means it can never be used again, even if someone copied the cookie
+  async logout(refreshToken: string): Promise<void> {
+    await RefreshTokenModel.deleteOne({ tokenHash: this.hashRefreshToken(refreshToken) });
+  }
+
+  createToken(payload: TokenPayload): string {
+    return jwt.sign(payload, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: env.jwtExpiresIn as jwt.SignOptions['expiresIn'],
+    });
+  }
+
+  // Throws if the signature is wrong or the token has expired
+  verifyToken(token: string): TokenPayload {
+    // Pin the algorithm so a token can't choose its own (e.g. "none")
+    return jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] }) as TokenPayload;
+  }
+
+  // SHA-256 is fine here: the token is long and random, so there is
+  // nothing to guess, and a fast hash lets us look it up directly
+  private hashRefreshToken(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex');
+  }
+
+  // Creates a new access token + refresh token pair and saves the refresh token's hash
+  private async issueTokens(user: { _id: Types.ObjectId; email: string; name: string }): Promise<AuthTokens> {
+    // 32 random bytes: far too many possibilities to guess
+    const refreshToken = crypto.randomBytes(32).toString('base64url');
+
+    await RefreshTokenModel.create({
+      tokenHash: this.hashRefreshToken(refreshToken),
+      userId: user._id,
+      expiresAt: new Date(Date.now() + REFRESH_TOKEN_MS),
+    });
+
+    const accessToken = this.createToken({
+      sub: user._id.toString(),
+      email: user.email,
+      name: user.name,
+    });
+
+    return { accessToken, refreshToken };
+  }
+}
