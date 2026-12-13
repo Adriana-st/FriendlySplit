@@ -2,9 +2,24 @@
 # a valid id that does not exist in the database
 @missing = 64b7f0f0f0f0f0f0f0f0f0f0
 
+# All trip routes need an access token. Run "npm run seed" once, then send the login below first.
+# Every request reads the token straight from the login response. It lasts 2 minutes:
+# if a request gives 401 "Invalid or expired token", send the login again.
+
+### Login as Adri -> 200 { token }
+# @name login
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "adri@example.com",
+  "password": "Adri-password-1"
+}
+
 ### Create a trip with valid data -> 201 Created
 # @name newTrip
 POST {{baseUrl}}/trips HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -21,6 +36,7 @@ Content-Type: application/json
 
 ### Create a trip with invalid data (bad currency, end date before start date) -> 400
 POST {{baseUrl}}/trips HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -32,18 +48,23 @@ Content-Type: application/json
 
 ### List all trips -> 200
 GET {{baseUrl}}/trips HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Get the trip created above -> 200
 GET {{baseUrl}}/trips/{{tripId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Get a trip that does not exist (valid id, no such trip) -> 404
 GET {{baseUrl}}/trips/{{missing}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Get a trip with a badly formed id -> 400
 GET {{baseUrl}}/trips/not-an-id HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Replace the trip with valid data -> 200
 PUT {{baseUrl}}/trips/{{tripId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -56,6 +77,7 @@ Content-Type: application/json
 
 ### Replace a trip that does not exist -> 404
 PUT {{baseUrl}}/trips/{{missing}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -67,6 +89,7 @@ Content-Type: application/json
 
 ### Replace the trip with invalid data (name too short) -> 400
 PUT {{baseUrl}}/trips/{{tripId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -78,39 +101,50 @@ Content-Type: application/json
 
 ### Delete the trip -> 204 No Content
 DELETE {{baseUrl}}/trips/{{tripId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Delete the same trip again (already gone) -> 404
 DELETE {{baseUrl}}/trips/{{tripId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 
 ### FILTERING, SORTING, PROJECTION AND PAGING
 
 ### Filter by destination (partial, case-insensitive) -> 200
 GET {{baseUrl}}/trips?destination=lis HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Filter by currency -> 200
 GET {{baseUrl}}/trips?currency=GBP HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Filter by start date range -> 200
 GET {{baseUrl}}/trips?startsAfter=2026-08-01&startsBefore=2026-10-10 HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Sort by name, A to Z -> 200
 GET {{baseUrl}}/trips?sort=name HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Sort by name, Z to A -> 200
 GET {{baseUrl}}/trips?sort=-name HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Projection: only the name and currency fields -> 200
 GET {{baseUrl}}/trips?fields=name,currency HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Paging: 2 trips per page, second page -> 200
 GET {{baseUrl}}/trips?sort=name&limit=2&page=2 HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Unknown sort field -> 400
 GET {{baseUrl}}/trips?sort=colour HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### MongoDB operator injection attempt -> 400
 GET {{baseUrl}}/trips?destination[$ne]=x HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 
 ### PARTICIPANTS
@@ -118,6 +152,7 @@ GET {{baseUrl}}/trips?destination[$ne]=x HTTP/1.1
 ### Create a trip to add participants to -> 201 Created
 # @name brussels
 POST {{baseUrl}}/trips HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -135,6 +170,7 @@ Content-Type: application/json
 ### Add a participant -> 201 Created
 # @name adri
 POST {{baseUrl}}/trips/{{brusselsTripId}}/participants HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -149,6 +185,7 @@ Content-Type: application/json
 ### Add a second participant -> 201 Created
 # @name maria
 POST {{baseUrl}}/trips/{{brusselsTripId}}/participants HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -162,6 +199,7 @@ Content-Type: application/json
 
 ### Add a participant with an email that is already on the trip -> 409 Conflict
 POST {{baseUrl}}/trips/{{brusselsTripId}}/participants HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -171,6 +209,7 @@ Content-Type: application/json
 
 ### Add a participant with an invalid email -> 400
 POST {{baseUrl}}/trips/{{brusselsTripId}}/participants HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -180,18 +219,23 @@ Content-Type: application/json
 
 ### List the participants of a trip that does not exist -> 404
 GET {{baseUrl}}/trips/{{missing}}/participants HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### List participants, filtered by name -> 200
 GET {{baseUrl}}/trips/{{brusselsTripId}}/participants?name=mar HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### List participants, sorted Z to A -> 200
 GET {{baseUrl}}/trips/{{brusselsTripId}}/participants?sort=-name HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Get one participant -> 200
 GET {{baseUrl}}/trips/{{brusselsTripId}}/participants/{{adriId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Replace a participant -> 200
 PUT {{baseUrl}}/trips/{{brusselsTripId}}/participants/{{mariaId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -201,9 +245,11 @@ Content-Type: application/json
 
 ### Delete a participant -> 204 No Content
 DELETE {{baseUrl}}/trips/{{brusselsTripId}}/participants/{{mariaId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Delete the same participant again (already gone) -> 404
 DELETE {{baseUrl}}/trips/{{brusselsTripId}}/participants/{{mariaId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 
 ### EXPENSES
@@ -211,6 +257,7 @@ DELETE {{baseUrl}}/trips/{{brusselsTripId}}/participants/{{mariaId}} HTTP/1.1
 ### Create an expense with an explicit split (60.00 EUR, 20.00 + 40.00) -> 201 Created
 # @name dinner
 POST {{baseUrl}}/trips/{{brusselsTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -231,6 +278,7 @@ Content-Type: application/json
 
 ### Create an expense with no splits (shared equally) -> 201 Created
 POST {{baseUrl}}/trips/{{brusselsTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -243,6 +291,7 @@ Content-Type: application/json
 
 ### Create an expense whose shares do not add up to the amount -> 400
 POST {{baseUrl}}/trips/{{brusselsTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -256,6 +305,7 @@ Content-Type: application/json
 
 ### Create an expense with a decimal amount instead of whole cents -> 400
 POST {{baseUrl}}/trips/{{brusselsTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -268,6 +318,7 @@ Content-Type: application/json
 
 ### Create an expense paid by someone who is not on this trip -> 422
 POST {{baseUrl}}/trips/{{brusselsTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -280,6 +331,7 @@ Content-Type: application/json
 
 ### Create an expense dated outside the trip -> 422
 POST {{baseUrl}}/trips/{{brusselsTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -292,27 +344,35 @@ Content-Type: application/json
 
 ### Filter expenses: food only -> 200
 GET {{baseUrl}}/trips/{{brusselsTripId}}/expenses?category=food HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Filter expenses: 50.00 or more (amounts are in cents) -> 200
 GET {{baseUrl}}/trips/{{brusselsTripId}}/expenses?minAmount=5000 HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Filter expenses: date range -> 200
 GET {{baseUrl}}/trips/{{brusselsTripId}}/expenses?from=2026-11-02&to=2026-11-05 HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Search expense descriptions for "taxi" -> 200
 GET {{baseUrl}}/trips/{{brusselsTripId}}/expenses?search=taxi HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Sort by biggest amount, showing only description and amount -> 200
 GET {{baseUrl}}/trips/{{brusselsTripId}}/expenses?sort=-amount&fields=description,amount HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Filter with minAmount greater than maxAmount -> 400
 GET {{baseUrl}}/trips/{{brusselsTripId}}/expenses?minAmount=9000&maxAmount=100 HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Get one expense -> 200
 GET {{baseUrl}}/trips/{{brusselsTripId}}/expenses/{{dinnerId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Replace an expense -> 200
 PUT {{baseUrl}}/trips/{{brusselsTripId}}/expenses/{{dinnerId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -325,18 +385,22 @@ Content-Type: application/json
 
 ### Delete a participant who is used by an expense -> 409 Conflict
 DELETE {{baseUrl}}/trips/{{brusselsTripId}}/participants/{{adriId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 
 ### BALANCES, TRIP DATES AND CASCADE DELETE
 
 ### Who owes whom -> 200
 GET {{baseUrl}}/trips/{{brusselsTripId}}/balances HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Balances of a trip that does not exist -> 404
 GET {{baseUrl}}/trips/{{missing}}/balances HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Shrink the trip so the 3 November dinner falls outside it -> 422
 PUT {{baseUrl}}/trips/{{brusselsTripId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -349,12 +413,14 @@ Content-Type: application/json
 
 ### Delete the trip: its participants and expenses go with it -> 204 No Content
 DELETE {{baseUrl}}/trips/{{brusselsTripId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 
 ### SECURITY
 
 ### Create a trip with an unknown field (no mass assignment) -> 400
 POST {{baseUrl}}/trips HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -368,15 +434,18 @@ Content-Type: application/json
 
 ### Operator injection in a query string -> 400
 GET {{baseUrl}}/trips?currency[$ne]=EUR HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Create a trip with malformed JSON (safe error message) -> 400
 POST {{baseUrl}}/trips HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 # { "name": "broken
 
 ### Get a trip with a bad id in the path -> 400
 GET {{baseUrl}}/trips/not-an-id HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 
 ### SEEDED DATA (run npm run seed first)
@@ -387,21 +456,26 @@ GET {{baseUrl}}/trips/not-an-id HTTP/1.1
 
 ### Lisbon expenses over 50.00, biggest first -> 200
 GET {{baseUrl}}/trips/{{lisbonId}}/expenses?minAmount=5000&sort=-amount HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Lisbon food expenses only -> 200
 GET {{baseUrl}}/trips/{{lisbonId}}/expenses?category=food HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Lisbon balances: who owes whom -> 200
 GET {{baseUrl}}/trips/{{lisbonId}}/balances HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Same email, different trip: Adri is on Donegal as well -> 200
 GET {{baseUrl}}/trips/{{donegalId}}/participants HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### SPLITTING RULES
 
 ### Create a trip to test splitting -> 201 Created
 # @name splitTrip
 POST {{baseUrl}}/trips HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -418,6 +492,7 @@ Content-Type: application/json
 ### Add the first participant -> 201 Created
 # @name splitAdri
 POST {{baseUrl}}/trips/{{splitTripId}}/participants HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 { "name": "Adri", "email": "adri@example.com" }
@@ -428,6 +503,7 @@ Content-Type: application/json
 ### Add the second participant -> 201 Created
 # @name splitMaria
 POST {{baseUrl}}/trips/{{splitTripId}}/participants HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 { "name": "Maria", "email": "maria@example.com" }
@@ -438,6 +514,7 @@ Content-Type: application/json
 ### Add the third participant -> 201 Created
 # @name splitTom
 POST {{baseUrl}}/trips/{{splitTripId}}/participants HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 { "name": "Tom", "email": "tom@example.com" }
@@ -447,6 +524,7 @@ Content-Type: application/json
 
 ### Equal split: 10.00 between 3 people, no splits sent (the spare cent goes to the first person) -> 201
 POST {{baseUrl}}/trips/{{splitTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -459,6 +537,7 @@ Content-Type: application/json
 
 ### Custom split: 60.00 shared by only two of the three people -> 201
 POST {{baseUrl}}/trips/{{splitTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -475,6 +554,7 @@ Content-Type: application/json
 
 ### Shares add up to less than the amount -> 400
 POST {{baseUrl}}/trips/{{splitTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -491,6 +571,7 @@ Content-Type: application/json
 
 ### The same person appears twice in the splits -> 400
 POST {{baseUrl}}/trips/{{splitTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -507,6 +588,7 @@ Content-Type: application/json
 
 ### Amount of zero -> 400
 POST {{baseUrl}}/trips/{{splitTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -519,6 +601,7 @@ Content-Type: application/json
 
 ### Amount with a decimal part instead of whole cents -> 400
 POST {{baseUrl}}/trips/{{splitTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -531,6 +614,7 @@ Content-Type: application/json
 
 ### A split with someone who is not on this trip -> 422
 POST {{baseUrl}}/trips/{{splitTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -547,6 +631,7 @@ Content-Type: application/json
 
 ### Paid by someone who is not on this trip -> 422
 POST {{baseUrl}}/trips/{{splitTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -559,6 +644,7 @@ Content-Type: application/json
 
 ### Expense dated outside the trip -> 422
 POST {{baseUrl}}/trips/{{splitTripId}}/expenses HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
@@ -571,12 +657,15 @@ Content-Type: application/json
 
 ### Who owes whom after the two valid expenses -> 200
 GET {{baseUrl}}/trips/{{splitTripId}}/balances HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Delete a participant who paid for an expense -> 409 Conflict
 DELETE {{baseUrl}}/trips/{{splitTripId}}/participants/{{splitMariaId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 
 ### Shrink the trip so the expenses on 5 December fall outside it -> 422
 PUT {{baseUrl}}/trips/{{splitTripId}} HTTP/1.1
+Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {

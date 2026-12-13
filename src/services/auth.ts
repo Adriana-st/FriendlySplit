@@ -30,8 +30,8 @@ export interface PublicUser {
 // How long a refresh token lasts
 export const REFRESH_TOKEN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-// OWASP minimum for Argon2id: 19 MiB memory, 2 iterations, 1 thread
-const hashOptions = {
+// OWASP minimum for Argon2id: 19 MiB memory, 2 iterations, 1 thread 
+export const hashOptions = {
   type: argon2.argon2id,
   memoryCost: 19456,
   timeCost: 2,
